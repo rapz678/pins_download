@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pinterest Video Downloader</title>
+
+<style>
+*{
+    margin:0;
+    padding:0;
+    box-sizing:border-box;
+    font-family:Arial,sans-serif;
+}
+
+body{
+    background:#111;
+    color:#fff;
+}
+
+/* Loading Screen Utama */
+#loading{
+    position:fixed;
+    inset:0;
+    background:#111;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    flex-direction:column;
+}
+
+.loader{
+    width:70px;
+    height:70px;
+    border:7px solid #333;
+    border-top:7px solid #3b82f6;
+    border-radius:50%;
+    animation:spin 1s linear infinite;
+}
+
+@keyframes spin{
+    to{
+        transform:rotate(360deg);
+    }
+}
+
+#loadingText{
+    margin-top:20px;
+    font-size:24px;
+    font-weight:bold;
+    letter-spacing:2px;
+}
+
+#app{
+    display:none;
+    min-height:100vh;
+    flex-direction:column;
+    justify-content:center;
+    align-items:center;
+    gap:25px;
+    padding:20px;
+}
+
+/* Efek Teks Bersinar (Neon Glow) */
+.glowing-title {
+    font-size: 28px;
+    font-weight: bold;
+    text-align: center;
+    letter-spacing: 3px;
+    line-height: 1.5;
+    color: #fff;
+    text-shadow: 
+        0 0 7px #fff,
+        0 0 10px #7c3aed,
+        0 0 21px #7c3aed,
+        0 0 42px #2563eb,
+        0 0 82px #2563eb;
+    min-height: 90px;
+}
+
+/* Kursor Ketik Berkedip */
+.glowing-title::after {
+    content: '|';
+    animation: blink 0.7s infinite;
+}
+
+.glowing-title.done::after {
+    content: '';
+}
+
+@keyframes blink {
+    50% { opacity: 0; }
+}
+
+.box{
+    width:100%;
+    max-width:400px;
+    padding:25px;
+    border-radius:18px;
+    text-align:center;
+    color:#fff;
+    background:linear-gradient(135deg,#2563eb,#7c3aed,#9333ea);
+    box-shadow:0 10px 30px rgba(0,0,0,.4);
+}
+
+h2{
+    margin-bottom:20px;
+}
+
+input{
+    width:100%;
+    padding:12px;
+    border:none;
+    border-radius:10px;
+    outline:none;
+    margin-bottom:15px;
+    font-size: 14px;
+}
+
+button{
+    width:100%;
+    padding:12px;
+    border:none;
+    border-radius:10px;
+    background:#fff;
+    color:#6d28d9;
+    font-size:16px;
+    font-weight:bold;
+    cursor:pointer;
+    transition: transform 0.2s;
+}
+
+button:hover{
+    opacity:.9;
+    transform: scale(0.98);
+}
+
+#result{
+    margin-top:20px;
+    word-break:break-word;
+}
+
+/* Spinner Loading */
+.result-loader {
+    width: 35px;
+    height: 35px;
+    border: 4px solid rgba(255,255,255,0.3);
+    border-top: 4px solid #fff;
+    border-radius: 50%;
+    margin: 15px auto;
+    animation: spin 0.8s linear infinite;
+}
+
+/* Container Hasil Animasi */
+.result-container {
+    animation: fadeInUp 0.6s ease forwards;
+    opacity: 0;
+    transform: translateY(15px);
+}
+
+@keyframes fadeInUp {
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.video-preview {
+    width: 100%;
+    border-radius: 12px;
+    margin-top: 10px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+    background: #000;
+}
+
+.download-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 15px;
+}
+
+.btn-dl {
+    display: block;
+    width: 100%;
+    padding: 12px;
+    border-radius: 10px;
+    text-decoration: none;
+    font-weight: bold;
+    font-size: 14px;
+    color: #fff;
+    transition: background 0.2s, transform 0.2s;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+}
+
+.btn-dl:hover { transform: translateY(-2px); }
+.video-btn { background: #22c55e; }
+.video-btn:hover { background: #16a34a; }
+.audio-btn { background: #3b82f6; }
+.audio-btn:hover { background: #2563eb; }
+</style>
+</head>
+<body>
+
+<div id="loading">
+    <div class="loader"></div>
+    <h2 id="loadingText">Loading</h2>
+</div>
+
+<div id="app">
+    <div id="typing-text" class="glowing-title"></div>
+
+    <div class="box">
+        <h2>📌 Pinterest Video Downloader</h2>
+
+        <input
+            type="text"
+            id="url"
+            placeholder="Tempel URL Pinterest">
+
+        <button onclick="downloadVideo()">
+            Download
+        </button>
+
+        <div id="result"></div>
+    </div>
+</div>
+
+<script>
+const APIFY_TOKEN = "apify_api_TbVkqFHJrQvnqLh4rdneHvSXpHJQl31E1w4a";
+const ACTOR_ID = "igview-owner~pinterest-downloader-api";
+
+const loadingText = document.getElementById("loadingText");
+let dots = 0;
+
+const loadingAnimation = setInterval(() => {
+    dots = (dots + 1) % 4;
+    loadingText.textContent = "Loading" + ".".repeat(dots);
+}, 400);
+
+function startTypingEffect() {
+    const textTarget = "PIN DOWNLOADER\nBY LAZI";
+    const element = document.getElementById("typing-text");
+    let i = 0;
+    element.innerHTML = "";
+
+    function type() {
+        if (i < textTarget.length) {
+            if (textTarget.charAt(i) === "\n") {
+                element.innerHTML += "<br>";
+            } else {
+                element.innerHTML += textTarget.charAt(i);
+            }
+            i++;
+            setTimeout(type, 100);
+        } else {
+            element.classList.add("done");
+        }
+    }
+    type();
+}
+
+setTimeout(() => {
+    clearInterval(loadingAnimation);
+    document.getElementById("loading").style.display = "none";
+    document.getElementById("app").style.display = "flex";
+    startTypingEffect(); 
+}, 3000);
+
+async function downloadVideo(){
+    const url = document.getElementById("url").value.trim();
+
+    if(url === ""){
+        alert("Masukkan URL Pinterest.");
+        return;
+    }
+
+    const resultDiv = document.getElementById("result");
+    
+    resultDiv.innerHTML = `
+        <div class="result-container" style="animation-duration: 0.3s;">
+            <div class="result-loader"></div>
+            <p style="font-size:14px;">Mengambil file video...</p>
+        </div>
+    `;
+
+    try {
+        // PERBAIKAN UTAMA: Format JSON body disesuaikan dengan dokumentasi resmi Actor
+        const response = await fetch(`https://api.apify.com/v2/acts/${ACTOR_ID}/run-sync-get-dataset-items?token=${APIFY_TOKEN}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+                "pin_enabled": true,
+                "pin_urls": [ url ] // Link dimasukkan ke dalam bentuk array list
+            })
+        });
+
+        if (!response.ok) {
+            throw new Error("Gagal terhubung ke server pengunduh.");
+        }
+
+        const data = await response.json();
+        
+        // Cek jika datanya kosong
+        if (!data || data.length === 0) {
+            resultDiv.innerHTML = `
+                <div class="result-container">
+                    <p style='color:#f87171; font-weight:bold;'>Video gagal diproses!</p>
+                    <p style='font-size:12px; color:#ddd; margin-top:5px;'>Pastikan link Pinterest yang dimasukkan benar.</p>
+                </div>
+            `;
+            return;
+        }
+
+        const item = data[0];
+
+        // Membaca property output link video dari Actor igview-owner
+        const videoUrl = item.videoUrl || item.video || item.downloadUrl || item.url || item.video_url;
+        const audioUrl = item.audioUrl || item.audio || item.audio_url;
+
+        if (!videoUrl) {
+            resultDiv.innerHTML = `
+                <div class="result-container">
+                    <p style='color:#f87171; font-weight:bold;'>Gagal memisahkan media.</p>
+                    <p style='font-size:12px; color:#ddd; margin-top:5px;'>Silakan periksa kembali apakah link tersebut berisi video publik.</p>
+                </div>
+            `;
+            return;
+        }
+
+        let resultHTML = `
+            <div class="result-container">
+                <video src="${videoUrl}" controls class="video-preview"></video>
+                <div class="download-buttons">
+                    <a href="${videoUrl}" target="_blank" download class="btn-dl video-btn">🎥 Download Video</a>
+        `;
+
+        if (audioUrl) {
+            resultHTML += `<a href="${audioUrl}" target="_blank" download class="btn-dl audio-btn">🎵 Download Audio</a>`;
+        } else {
+            resultHTML += `<p style="font-size:11px; color:#ddd; margin-top:5px;">*Audio sudah menyatu di dalam video</p>`;
+        }
+
+        resultHTML += `</div></div>`;
+        resultDiv.innerHTML = resultHTML;
+
+    } catch (error) {
+        console.error(error);
+        resultDiv.innerHTML = `<p style='color:#f87171;'>Terjadi kesalahan: ${error.message}</p>`;
+    }
+}
+</script>
+
+</body>
+</html>
